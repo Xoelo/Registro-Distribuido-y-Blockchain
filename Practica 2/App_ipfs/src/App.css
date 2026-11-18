@@ -1,0 +1,9 @@
+.App { max-width: 720px; margin: 0 auto; padding: 24px; font-family: Arial, sans-serif; color: #e5e7eb; background: #282c34; min-height: 100vh; }
+.msg { min-height: 1.4em; color: #93c5fd; }
+.card { background: #1f2430; border: 1px solid #3b4252; border-radius: 10px; padding: 16px; margin: 16px 0; display: flex; flex-direction: column; gap: 8px; }
+.card img { max-width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; }
+.card input, .card textarea { padding: 8px; border-radius: 6px; border: 1px solid #4b5563; background: #111827; color: inherit; }
+.card button { padding: 8px 14px; border: 0; border-radius: 6px; background: #4a6fa5; color: white; cursor: pointer; }
+.fila { display: flex; gap: 8px; }
+.fila input { flex: 1; }
+.cid, .cid a { font-size: 12px; word-break: break-all; color: #9ca3af; }
