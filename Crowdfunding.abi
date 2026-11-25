@@ -1,0 +1,415 @@
+[
+  {
+    "inputs": [],
+    "name": "AportacionInvalida",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CampanaActiva",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CampanaCerrada",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CampanaInexistente",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CidInvalido",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "DuracionInvalida",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NoEsCreador",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ObjetivoAlcanzado",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ObjetivoInvalido",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ObjetivoNoAlcanzado",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "SinAportacion",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "TransferenciaFallida",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "YaRetirada",
+    "type": "error"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "donante",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "monto",
+        "type": "uint256"
+      }
+    ],
+    "name": "AportacionRealizada",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "creador",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint96",
+        "name": "objetivo",
+        "type": "uint96"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint40",
+        "name": "fechaLimite",
+        "type": "uint40"
+      }
+    ],
+    "name": "CampanaCreada",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "creador",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "monto",
+        "type": "uint256"
+      }
+    ],
+    "name": "FondosRetirados",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "donante",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "monto",
+        "type": "uint256"
+      }
+    ],
+    "name": "ReembolsoRealizado",
+    "type": "event"
+  },
+  {
+    "inputs": [],
+    "name": "CID_MAX_LONGITUD",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "DURACION_MAXIMA",
+    "outputs": [
+      {
+        "internalType": "uint40",
+        "name": "",
+        "type": "uint40"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "DURACION_MINIMA",
+    "outputs": [
+      {
+        "internalType": "uint40",
+        "name": "",
+        "type": "uint40"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "name": "aportaciones",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "name": "cidCampana",
+    "outputs": [
+      {
+        "internalType": "string",
+        "name": "",
+        "type": "string"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      }
+    ],
+    "name": "contribuir",
+    "outputs": [],
+    "stateMutability": "payable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint96",
+        "name": "_objetivo",
+        "type": "uint96"
+      },
+      {
+        "internalType": "uint40",
+        "name": "_duracion",
+        "type": "uint40"
+      },
+      {
+        "internalType": "string",
+        "name": "_cid",
+        "type": "string"
+      }
+    ],
+    "name": "crearCampana",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      }
+    ],
+    "name": "estado",
+    "outputs": [
+      {
+        "internalType": "enum CrowdfundingIPFS.Estado",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      }
+    ],
+    "name": "obtenerCampana",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "address",
+            "name": "creador",
+            "type": "address"
+          },
+          {
+            "internalType": "uint96",
+            "name": "objetivo",
+            "type": "uint96"
+          },
+          {
+            "internalType": "uint96",
+            "name": "recaudado",
+            "type": "uint96"
+          },
+          {
+            "internalType": "uint40",
+            "name": "fechaLimite",
+            "type": "uint40"
+          },
+          {
+            "internalType": "bool",
+            "name": "retirada",
+            "type": "bool"
+          }
+        ],
+        "internalType": "struct CrowdfundingIPFS.Campana",
+        "name": "",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      }
+    ],
+    "name": "reclamarReembolso",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      }
+    ],
+    "name": "retirarFondos",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "saldoContrato",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "totalCampanas",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  }
+]
+
