@@ -5,7 +5,7 @@ import { ethers } from "ethers"; // ethers@5.7.0, como en la práctica
 import { addresses, abis } from "./contracts";
 
 const ESTADOS = ["Activa", "Exitosa", "Fallida"];
-const GATEWAY = "http://127.0.0.1:8080/ipfs/"; // gateway del nodo IPFS local
+const GATEWAY = "http://127.0.0.1:8081/ipfs/"; // gateway del nodo IPFS local
 
 // Nodo IPFS local (el de Docker) y contrato en Ethereum
 const ipfs = create("/ip4/127.0.0.1/tcp/5001");
@@ -13,12 +13,41 @@ const provider = new ethers.providers.Web3Provider(window.ethereum);
 const contrato = new ethers.Contract(addresses.crowdfunding, abis.crowdfunding, provider);
 
 // Lee un JSON guardado en IPFS a partir de su CID
+
+
 async function leerJson(cid) {
-  const decoder = new TextDecoder();
-  let texto = "";
-  for await (const parte of ipfs.cat(cid)) texto += decoder.decode(parte, { stream: true });
-  return JSON.parse(texto);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:5001/api/v0/cat?arg=${encodeURIComponent(cid)}`,
+      {
+        method: "POST",
+        signal: controller.signal
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(`Error HTTP: ${response.status}`);
+    }
+
+    const meta = await response.json();
+
+    console.log("Metadatos recuperados:", cid, meta);
+
+    return meta;
+
+  } catch (e) {
+    console.error("Error recuperando CID:", cid, e);
+    throw e;
+
+  } finally {
+    clearTimeout(timeout);
+  }
 }
+
+
 
 // Sube contenido al nodo IPFS, lo copia a Files (como en la práctica, para verlo en el panel) y devuelve el CID
 async function subir(contenido) {
@@ -42,19 +71,64 @@ function App() {
   const [msg, setMsg] = useState("");
 
   // Lee las campañas de Ethereum y sus metadatos de IPFS
+
+
+
   const cargar = useCallback(async () => {
-    const total = (await contrato.totalCampanas()).toNumber();
-    const lista = [];
-    for (let id = 1; id <= total; id++) {
-      const [c, est, cid] = await Promise.all([
-        contrato.obtenerCampana(id), contrato.estado(id), contrato.cidCampana(id),
-      ]);
-      let meta;
-      try { meta = await leerJson(cid); } catch (e) { meta = { titulo: "(metadatos no disponibles en IPFS)" }; }
-      lista.push({ id, c, estado: ESTADOS[est], cid, meta });
+    try {
+      const total = (await contrato.totalCampanas()).toNumber();
+
+      console.log("Total de campañas:", total);
+
+      const ids = Array.from(
+        { length: total },
+        (_, i) => total - i
+      );
+
+      const lista = await Promise.all(
+        ids.map(async (id) => {
+          const [c, est, cid] = await Promise.all([
+            contrato.obtenerCampana(id),
+            contrato.estado(id),
+            contrato.cidCampana(id),
+          ]);
+
+          let meta;
+
+          try {
+            meta = await leerJson(cid);
+          } catch (e) {
+            console.warn("Campaña omitida:", id);
+            return null;
+          }
+
+          return {
+            id,
+            c,
+            estado: ESTADOS[est],
+            cid,
+            meta
+          };
+        })
+      );
+
+      const disponibles = lista.filter(
+        campana => campana !== null
+      );
+
+      setCampanas(disponibles);
+
+      console.log("Total de campañas:", total);
+      console.log("Campañas disponibles:", disponibles.length);
+      console.log("Campañas omitidas:", total - disponibles.length);
+
+    } catch (e) {
+      console.error("Error cargando campañas:", e);
     }
-    setCampanas(lista.reverse());
   }, []);
+
+
+
 
   useEffect(() => {
     window.ethereum.request({ method: "eth_requestAccounts" })
