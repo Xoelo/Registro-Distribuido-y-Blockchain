@@ -6,4 +6,9 @@
 .card button { padding: 8px 14px; border: 0; border-radius: 6px; background: #4a6fa5; color: white; cursor: pointer; }
 .fila { display: flex; gap: 8px; }
 .fila input { flex: 1; }
+.hito-form { display: flex; align-items: center; gap: 8px; }
+.hito-form input:first-child { flex: 1; }
+.hito-form input[type="number"] { width: 90px; }
+.hitos-lista { margin: 0; padding-left: 20px; }
+.hitos-lista li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .cid, .cid a { font-size: 12px; word-break: break-all; color: #9ca3af; }

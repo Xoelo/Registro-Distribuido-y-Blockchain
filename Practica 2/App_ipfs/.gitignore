@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# React build and test output
+build/
+coverage/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Package-manager logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Solidity build output
+artifacts/
+cache/
+out/
+broadcast/
+*.abi
+*.bin
+
+# Operating-system files
+.DS_Store

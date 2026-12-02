@@ -5,7 +5,11 @@ import { ethers } from "ethers"; // ethers@5.7.0, como en la práctica
 import { addresses, abis } from "./contracts";
 
 const ESTADOS = ["Activa", "Exitosa", "Fallida"];
+<<<<<<< Updated upstream
 const GATEWAY = "http://127.0.0.1:8081/ipfs/"; // gateway del nodo IPFS local
+=======
+const GATEWAY = "http://127.0.0.1:8080/ipfs/"; // gateway del nodo IPFS local
+>>>>>>> Stashed changes
 
 // Nodo IPFS local (el de Docker) y contrato en Ethereum
 const ipfs = create("/ip4/127.0.0.1/tcp/5001");

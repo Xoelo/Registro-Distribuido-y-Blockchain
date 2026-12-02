@@ -31,6 +31,16 @@
   },
   {
     "inputs": [],
+    "name": "HitosCompletados",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "HitosInvalidos",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "NoEsCreador",
     "type": "error"
   },
@@ -63,6 +73,43 @@
     "inputs": [],
     "name": "YaRetirada",
     "type": "error"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "indice",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "string",
+        "name": "nombre",
+        "type": "string"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "porcentaje",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "monto",
+        "type": "uint256"
+      }
+    ],
+    "name": "HitoRetirado",
+    "type": "event"
   },
   {
     "anonymous": false,
@@ -169,6 +216,32 @@
     ],
     "name": "ReembolsoRealizado",
     "type": "event"
+  },
+  {
+    "inputs": [],
+    "name": "HITOS_MAX",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "HITO_NOMBRE_MAX_LONGITUD",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
   },
   {
     "inputs": [],
@@ -281,6 +354,16 @@
         "internalType": "string",
         "name": "_cid",
         "type": "string"
+      },
+      {
+        "internalType": "string[]",
+        "name": "_nombresHitos",
+        "type": "string[]"
+      },
+      {
+        "internalType": "uint8[]",
+        "name": "_porcentajesHitos",
+        "type": "uint8[]"
       }
     ],
     "name": "crearCampana",
@@ -292,6 +375,47 @@
       }
     ],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "_indice",
+        "type": "uint256"
+      }
+    ],
+    "name": "obtenerHito",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "string",
+            "name": "nombre",
+            "type": "string"
+          },
+          {
+            "internalType": "uint8",
+            "name": "porcentaje",
+            "type": "uint8"
+          },
+          {
+            "internalType": "bool",
+            "name": "retirado",
+            "type": "bool"
+          }
+        ],
+        "internalType": "struct CrowdfundingIPFS.Hito",
+        "name": "",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -388,6 +512,44 @@
   {
     "inputs": [],
     "name": "saldoContrato",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "name": "siguienteHito",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      }
+    ],
+    "name": "totalHitos",
     "outputs": [
       {
         "internalType": "uint256",
