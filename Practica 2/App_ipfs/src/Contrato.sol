@@ -9,7 +9,10 @@ pragma solidity ^0.8.30;
  *
  *  - Cualquiera crea una campaña con un objetivo (en wei) y una duración.
  *  - Los donantes aportan ETH mientras la campaña esté activa.
- *  - Si al vencer el plazo se alcanzó el objetivo, el creador retira los fondos.
+ *  - Si al vencer el plazo se alcanzó el objetivo, el creador publica evidencias de cada hito.
+ *  - Los financiadores votan cada evidencia con peso proporcional a lo aportado.
+ *  - El creador retira los fondos de hitos aprobados; los hitos rechazados habilitan
+ *    el reembolso proporcional del saldo aún custodiado.
  *  - Si no se alcanzó, cada donante recupera exactamente lo que aportó.
  *
  * Nadie (ni el creador ni el desplegador) puede tocar los fondos fuera de estas reglas.
@@ -32,13 +35,22 @@ contract CrowdfundingIPFS {
     error CidInvalido();
     error HitosInvalidos();
     error HitosCompletados();
+    error EvidenciaInvalida();
+    error EvidenciaNoDisponible();
+    error VotacionCerrada();
+    error VotacionActiva();
+    error YaVoto();
+    error NoEsFinanciador();
+    error HitoNoAprobado();
+    error ReembolsoNoDisponible();
 
     // ───────────────────────────── Tipos de datos ─────────────────────────────
-    // Enum: estados posibles de una campaña (0, 1, 2)
+    // Enum: estados posibles de una campaña (0, 1, 2, 3)
     enum Estado {
         Activa,   // 0: plazo en curso
         Exitosa,  // 1: plazo vencido y objetivo alcanzado
-        Fallida   // 2: plazo vencido y objetivo no alcanzado
+        Fallida,  // 2: plazo vencido y objetivo no alcanzado
+        Rechazada // 3: un hito fue rechazado por los financiadores
     }
 
     // Struct empaquetada en 2 slots de almacenamiento (en vez de 5):
@@ -56,12 +68,19 @@ contract CrowdfundingIPFS {
         string nombre;
         uint8 porcentaje;
         bool retirado;
+        string cidEvidencia;
+        uint40 fechaLimiteVotacion;
+        uint256 votosFavor;
+        uint256 votosContra;
+        bool votacionFinalizada;
+        bool aprobado;
     }
 
     // ───────────────────────────── Constantes y variables de estado ─────────────────────────────
     // Las constantes ahorran gas y se escriben en mayúsculas
     uint40 public constant DURACION_MINIMA = 1 minutes;
     uint40 public constant DURACION_MAXIMA = 365 days;
+    uint40 public constant DURACION_VOTACION = 7 days;
 
     uint256 public constant CID_MAX_LONGITUD = 100;
     uint256 public constant HITOS_MAX = 20;
@@ -77,6 +96,11 @@ contract CrowdfundingIPFS {
     mapping(uint256 => Hito[]) private hitosCampana;
     mapping(uint256 => uint256) public siguienteHito;
     mapping(uint256 => uint256) private fondosRetirados;
+    mapping(uint256 => mapping(uint256 => mapping(address => bool))) public votoRegistrado;
+    mapping(uint256 => bool) public campanaRechazada;
+    mapping(uint256 => uint256) public saldoReembolsable;
+    mapping(uint256 => uint256) public pesoReembolsable;
+    mapping(uint256 => mapping(address => bool)) public reembolsoReclamado;
 
     // id de campaña => (donante => wei aportado)
     mapping(uint256 => mapping(address => uint256)) public aportaciones;
@@ -86,6 +110,10 @@ contract CrowdfundingIPFS {
     event AportacionRealizada(uint256 indexed id, address indexed donante, uint256 monto);
     event FondosRetirados(uint256 indexed id, address indexed creador, uint256 monto);
     event HitoRetirado(uint256 indexed id, uint256 indexed indice, string nombre, uint8 porcentaje, uint256 monto);
+    event EvidenciaPublicada(uint256 indexed id, uint256 indexed indice, string cid, uint40 fechaLimiteVotacion);
+    event VotoEmitido(uint256 indexed id, uint256 indexed indice, address indexed financiador, bool aprobar, uint256 peso);
+    event VotacionFinalizada(uint256 indexed id, uint256 indexed indice, bool aprobado, uint256 votosFavor, uint256 votosContra);
+    event ReembolsoHitoRechazado(uint256 indexed id, address indexed financiador, uint256 monto);
     event ReembolsoRealizado(uint256 indexed id, address indexed donante, uint256 monto);
 
     // ──────────────────────────── Funciones que modifican el estado ────────────────────────────
@@ -133,7 +161,7 @@ contract CrowdfundingIPFS {
         campanas[id] = Campana(msg.sender, _objetivo, 0, limite, false);
         cidCampana[id] = _cid;
         for (uint256 i = 0; i < numeroHitos; i++) {
-            hitosCampana[id].push(Hito(_nombresHitos[i], _porcentajesHitos[i], false));
+            hitosCampana[id].push(Hito(_nombresHitos[i], _porcentajesHitos[i], false, "", 0, 0, 0, false, false));
         }
 
         emit CampanaCreada(id, msg.sender, _objetivo, limite);
@@ -161,11 +189,13 @@ contract CrowdfundingIPFS {
     function retirarFondos(uint256 _id) external {
         Campana memory c = _cargarCampana(_id);
         if (msg.sender != c.creador) revert NoEsCreador();
+        if (campanaRechazada[_id]) revert ReembolsoNoDisponible();
         if (block.timestamp < c.fechaLimite) revert CampanaActiva();
         if (!_objetivoAlcanzado(c)) revert ObjetivoNoAlcanzado();
         uint256 indice = siguienteHito[_id];
         if (indice >= hitosCampana[_id].length) revert HitosCompletados();
         Hito storage hito = hitosCampana[_id][indice];
+        if (!hito.aprobado) revert HitoNoAprobado();
 
         uint256 monto;
         if (indice + 1 == hitosCampana[_id].length) {
@@ -187,19 +217,90 @@ contract CrowdfundingIPFS {
         if (!ok) revert TransferenciaFallida();
     }
 
-    /// @notice Un donante recupera su aportación si la campaña venció sin alcanzar el objetivo.
+    /// @notice El creador publica evidencias IPFS para el siguiente hito de una campaña exitosa.
+    function publicarEvidencia(uint256 _id, string calldata _cid) external {
+        Campana memory c = _cargarCampana(_id);
+        if (msg.sender != c.creador) revert NoEsCreador();
+        if (campanaRechazada[_id]) revert ReembolsoNoDisponible();
+        if (block.timestamp < c.fechaLimite) revert CampanaActiva();
+        if (!_objetivoAlcanzado(c)) revert ObjetivoNoAlcanzado();
+
+        uint256 indice = siguienteHito[_id];
+        if (indice >= hitosCampana[_id].length) revert HitosCompletados();
+        Hito storage hito = hitosCampana[_id][indice];
+        if (bytes(_cid).length == 0 || bytes(_cid).length > CID_MAX_LONGITUD) revert EvidenciaInvalida();
+        if (bytes(hito.cidEvidencia).length != 0 || hito.votacionFinalizada) revert EvidenciaInvalida();
+
+        uint40 limiteVotacion = uint40(block.timestamp) + DURACION_VOTACION;
+        hito.cidEvidencia = _cid;
+        hito.fechaLimiteVotacion = limiteVotacion;
+        emit EvidenciaPublicada(_id, indice, _cid, limiteVotacion);
+    }
+
+    /// @notice Los financiadores votan con peso proporcional a su aportación total.
+    function votarHito(uint256 _id, uint256 _indice, bool _aprobar) external {
+        _cargarCampana(_id);
+        if (campanaRechazada[_id] || _indice != siguienteHito[_id]) revert EvidenciaNoDisponible();
+        Hito storage hito = hitosCampana[_id][_indice];
+        if (bytes(hito.cidEvidencia).length == 0) revert EvidenciaNoDisponible();
+        if (hito.votacionFinalizada || block.timestamp >= hito.fechaLimiteVotacion) revert VotacionCerrada();
+        if (votoRegistrado[_id][_indice][msg.sender]) revert YaVoto();
+
+        uint256 peso = aportaciones[_id][msg.sender];
+        if (peso == 0) revert NoEsFinanciador();
+        votoRegistrado[_id][_indice][msg.sender] = true;
+        if (_aprobar) {
+            hito.votosFavor += peso;
+        } else {
+            hito.votosContra += peso;
+        }
+        emit VotoEmitido(_id, _indice, msg.sender, _aprobar, peso);
+    }
+
+    /// @notice Cierra la votación después de siete días; un rechazo habilita el reembolso proporcional.
+    function finalizarVotacion(uint256 _id, uint256 _indice) external {
+        Campana memory c = _cargarCampana(_id);
+        if (_indice != siguienteHito[_id]) revert EvidenciaNoDisponible();
+        Hito storage hito = hitosCampana[_id][_indice];
+        if (bytes(hito.cidEvidencia).length == 0) revert EvidenciaNoDisponible();
+        if (hito.votacionFinalizada) revert VotacionCerrada();
+        if (block.timestamp < hito.fechaLimiteVotacion) revert VotacionActiva();
+
+        hito.votacionFinalizada = true;
+        hito.aprobado = hito.votosFavor > hito.votosContra;
+        if (!hito.aprobado) {
+            campanaRechazada[_id] = true;
+            saldoReembolsable[_id] = uint256(c.recaudado) - fondosRetirados[_id];
+            pesoReembolsable[_id] = c.recaudado;
+        }
+        emit VotacionFinalizada(_id, _indice, hito.aprobado, hito.votosFavor, hito.votosContra);
+    }
+
+    /// @notice Reclama el reembolso tras un hito rechazado o una campaña fallida.
     function reclamarReembolso(uint256 _id) external {
         Campana memory c = _cargarCampana(_id);
-        if (block.timestamp < c.fechaLimite) revert CampanaActiva();
-        if (_objetivoAlcanzado(c)) revert ObjetivoAlcanzado();
-
         uint256 monto = aportaciones[_id][msg.sender];
         if (monto == 0) revert SinAportacion();
 
-        // Efectos antes de interacción → protege contra reentrancia
-        aportaciones[_id][msg.sender] = 0;
-
-        emit ReembolsoRealizado(_id, msg.sender, monto);
+        if (campanaRechazada[_id]) {
+            if (reembolsoReclamado[_id][msg.sender] || pesoReembolsable[_id] == 0) {
+                revert ReembolsoNoDisponible();
+            }
+            reembolsoReclamado[_id][msg.sender] = true;
+            uint256 pesoPendiente = pesoReembolsable[_id];
+            monto = monto == pesoPendiente
+                ? saldoReembolsable[_id]
+                : saldoReembolsable[_id] * monto / pesoPendiente;
+            pesoReembolsable[_id] = pesoPendiente - aportaciones[_id][msg.sender];
+            saldoReembolsable[_id] -= monto;
+            emit ReembolsoHitoRechazado(_id, msg.sender, monto);
+        } else {
+            if (block.timestamp < c.fechaLimite) revert CampanaActiva();
+            if (_objetivoAlcanzado(c)) revert ObjetivoAlcanzado();
+            // Efectos antes de interacción → protege contra reentrancia
+            aportaciones[_id][msg.sender] = 0;
+            emit ReembolsoRealizado(_id, msg.sender, monto);
+        }
 
         (bool ok, ) = msg.sender.call{value: monto}("");
         if (!ok) revert TransferenciaFallida();
@@ -224,6 +325,7 @@ contract CrowdfundingIPFS {
 
     function estado(uint256 _id) external view returns (Estado) {
         Campana memory c = _cargarCampana(_id);
+        if (campanaRechazada[_id]) return Estado.Rechazada;
         if (block.timestamp < c.fechaLimite) return Estado.Activa;
         return _objetivoAlcanzado(c) ? Estado.Exitosa : Estado.Fallida;
     }
