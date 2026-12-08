@@ -1,5 +1,5 @@
 const addresses = {
-  crowdfunding: "0x6ff8FbF7a0E7CBD4feA697cE255f61C1Af2588ff",
+  crowdfunding: "0xC92608FEFAdE8848f345c6f986EBb6C7a87Eb8F3",
 
 };
 export default addresses;

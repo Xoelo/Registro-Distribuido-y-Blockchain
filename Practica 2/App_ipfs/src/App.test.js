@@ -1,177 +1,215 @@
-import React, { StrictMode } from "react";
+﻿import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ethers } from "ethers";
 import { create } from "kubo-rpc-client";
 import { abis } from "./contracts";
-import { leerJson } from "./ipfs";
 import App from "./App";
 
-jest.mock("kubo-rpc-client", () => ({ create: jest.fn(() => ({
-  add: jest.fn(), files: { cp: jest.fn() },
-})) }), { virtual: true });
-jest.mock("./ipfs", () => ({ GATEWAY: "http://127.0.0.1:8081/ipfs/", leerJson: jest.fn() }));
+jest.mock("kubo-rpc-client", () => ({ create: jest.fn(() => ({ add: jest.fn() })) }), { virtual: true });
 jest.mock("ethers", () => {
+  global.window.ethereum = { request: jest.fn().mockResolvedValue([]) };
   const actual = jest.requireActual("ethers");
+  const provider = { getSigner: jest.fn() };
+  const contract = { provider };
   return { ethers: { ...actual.ethers,
-    providers: { ...actual.ethers.providers, Web3Provider: jest.fn() },
-    Contract: jest.fn(),
+    providers: { ...actual.ethers.providers, Web3Provider: jest.fn(() => provider) },
+    Contract: jest.fn(() => contract),
   } };
 });
-
-let contrato;
-let provider;
+const contrato = ethers.Contract.mock.results[0].value;
 const ipfs = create.mock.results[0].value;
-
+const A = "0x1111111111111111111111111111111111111111";
+const B = "0x2222222222222222222222222222222222222222";
+const C = "0x3333333333333333333333333333333333333333";
+const eth = ethers.utils.parseEther, bn = ethers.BigNumber.from;
+const originalFetch = global.fetch;
+let cuenta, estado, siguiente, hitos, aportes, votos, reembolsado;
+const tx = () => ({ hash: "0x123456789abcdef", wait: jest.fn().mockResolvedValue({}) });
 beforeEach(() => {
   jest.clearAllMocks();
-  provider = {
-    getNetwork: jest.fn().mockResolvedValue({ chainId: 11155111 }),
-    getCode: jest.fn().mockResolvedValue("0x1234"),
-    getSigner: jest.fn(),
-  };
-  contrato = {
-    provider,
-    totalCampanas: jest.fn().mockResolvedValue(ethers.BigNumber.from(2)),
-    obtenerCampana: jest.fn().mockResolvedValue({
-      objetivo: ethers.utils.parseEther("1"), recaudado: ethers.utils.parseEther("0.2"),
-      fechaLimite: 1800000000, retirada: false,
+  cuenta = B; estado = 1; siguiente = 0; reembolsado = false;
+  const hito = { nombre: "Primera entrega", porcentaje: 50, retirado: false, cidEvidencia: "cid-evidencia",
+    fechaLimiteVotacion: Math.floor(Date.now() / 1000) + 3600,
+    votosFavor: bn(0), votosContra: bn(0), votacionFinalizada: false, aprobado: false };
+  hitos = [hito, { ...hito, nombre: "Entrega final", cidEvidencia: "" }];
+  aportes = { [A]: bn(0), [B]: eth("0.002"), [C]: eth("0.001") }; votos = {};
+  window.ethereum = { request: jest.fn().mockResolvedValue([B]), on: jest.fn(), removeListener: jest.fn() };
+  contrato.provider.getSigner.mockImplementation(() => ({ getAddress: async () => cuenta }));
+  Object.assign(contrato, {
+    totalCampanas: jest.fn(async () => bn(1)),
+    obtenerCampana: jest.fn(async () => ({ creador: A, objetivo: eth("0.003"), recaudado: eth("0.003"),
+      fechaLimite: Math.floor(Date.now() / 1000) - 60, retirada: false })),
+    estado: jest.fn(async () => estado), cidCampana: jest.fn(async () => "cid-meta"),
+    totalHitos: jest.fn(async () => bn(hitos.length)), siguienteHito: jest.fn(async () => bn(siguiente)),
+    aportaciones: jest.fn(async (id, account) => aportes[account] || bn(0)),
+    obtenerHito: jest.fn(async (id, index) => hitos[index]),
+    votoRegistrado: jest.fn(async (id, index, account) => Boolean(votos[`${index}:${account}`])),
+    reembolsoReclamado: jest.fn(async () => reembolsado), connect: jest.fn(() => contrato),
+    crearCampana: jest.fn(async () => tx()), contribuir: jest.fn(async () => tx()),
+    publicarEvidencia: jest.fn(async () => tx()), retirarFondos: jest.fn(async () => tx()),
+    finalizarVotacion: jest.fn(async () => tx()), reclamarReembolso: jest.fn(async () => tx()),
+    votarHito: jest.fn(async (id, index, aprobar) => {
+      votos[`${index}:${cuenta}`] = true;
+      const campo = aprobar ? "votosFavor" : "votosContra";
+      hitos[index][campo] = hitos[index][campo].add(aportes[cuenta]);
+      return tx();
     }),
-    estado: jest.fn().mockResolvedValue(0),
-    cidCampana: jest.fn(id => Promise.resolve(`cid-${id}`)),
-    connect: jest.fn(),
-    contribuir: jest.fn().mockResolvedValue({ hash: "0x123456789abcdef", wait: jest.fn().mockResolvedValue({}) }),
-  };
-  contrato.connect.mockReturnValue(contrato);
-  ethers.providers.Web3Provider.mockImplementation(() => provider);
-  ethers.Contract.mockImplementation(() => contrato);
-  window.ethereum = { request: jest.fn().mockResolvedValue([]), on: jest.fn(), removeListener: jest.fn() };
-  leerJson.mockReset().mockImplementation(cid => Promise.resolve({ titulo: `Título ${cid}`, descripcion: "Descripción" }));
-});
-
-afterEach(() => { delete window.ethereum; });
-
-test("recupera las campañas en orden sin pedir acceso a las cuentas", async () => {
-  render(<StrictMode><App /></StrictMode>);
-  await screen.findByRole("heading", { name: "#2 · Título cid-2" });
-  expect(screen.getAllByRole("heading", { level: 3 }).map(h => h.textContent))
-    .toEqual(["#2 · Título cid-2", "#1 · Título cid-1"]);
-  expect(window.ethereum.request).not.toHaveBeenCalled();
-});
-
-test("muestra los datos de Ethereum mientras IPFS sigue cargando", async () => {
-  leerJson.mockImplementation(() => new Promise(() => {}));
-  render(<App />);
-  expect(await screen.findByRole("heading", { name: "#2 · Campaña #2" })).toBeInTheDocument();
-  expect(screen.getAllByText(/0.2 \/ 1.0 ETH/)).toHaveLength(2);
-  expect(screen.getAllByText("Cargando metadatos de IPFS…")).toHaveLength(2);
-});
-
-test("conserva una campaña con metadatos inaccesibles y permite reintentarlo", async () => {
-  leerJson.mockRejectedValue(new Error("CID no disponible"));
-  render(<App />);
-  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
-  expect(screen.getByRole("heading", { name: "#2 · Campaña #2" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "cid-2" })).toHaveAttribute("href", "http://127.0.0.1:8081/ipfs/cid-2");
-  leerJson.mockResolvedValue({ titulo: "Recuperada", descripcion: "Ya disponible" });
-  fireEvent.click(screen.getByRole("button", { name: "Recargar campañas" }));
-  await screen.findByRole("heading", { name: "#2 · Recuperada" });
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-});
-
-test("un fallo de lectura de una campaña no impide recuperar las demás", async () => {
-  contrato.obtenerCampana.mockRejectedValueOnce(new Error("RPC no disponible"));
-  render(<App />);
-  expect(await screen.findByRole("heading", { name: "#1 · Título cid-1" })).toBeInTheDocument();
-  expect(screen.getByRole("alert")).toHaveTextContent("#2: RPC no disponible");
-});
-
-test("hace visible un error del RPC al consultar el total", async () => {
-  contrato.totalCampanas.mockRejectedValue(new Error("RPC no disponible"));
-  render(<App />);
-  expect(await screen.findByRole("alert")).toHaveTextContent("No se pudieron cargar las campañas: RPC no disponible");
-  expect(screen.queryByText("No hay campañas en este contrato.")).not.toBeInTheDocument();
-});
-
-test("informa si MetaMask no está instalado", async () => {
-  delete window.ethereum;
-  render(<App />);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Instala MetaMask");
-});
-
-test("recarga las campañas al cambiar de otra red a Sepolia", async () => {
-  provider.getNetwork.mockResolvedValue({ chainId: 1 });
-  render(<App />);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Selecciona la red Sepolia");
-  provider.getNetwork.mockResolvedValue({ chainId: 11155111 });
-  const onChange = window.ethereum.on.mock.calls.find(([evento]) => evento === "chainChanged")[1];
-  await act(async () => { await onChange("0xaa36a7"); });
-  expect(screen.getByRole("heading", { name: "#2 · Título cid-2" })).toBeInTheDocument();
-});
-
-test("avisa de una dirección sin contrato", async () => {
-  provider.getCode.mockResolvedValue("0x");
-  render(<App />);
-  expect(await screen.findByRole("alert")).toHaveTextContent("No hay un contrato desplegado");
-  expect(contrato.totalCampanas).not.toHaveBeenCalled();
-});
-
-test("distingue un contrato sin campañas de un fallo al recuperarlas", async () => {
-  contrato.totalCampanas.mockResolvedValue(ethers.BigNumber.from(0));
-  render(<App />);
-  expect(await screen.findByText("No hay campañas en este contrato.")).toBeInTheDocument();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-});
-
-test("una recarga descarta los metadatos pendientes de una carga anterior", async () => {
-  let completar;
-  leerJson.mockImplementation(() => new Promise(resolve => { completar = resolve; }));
-  render(<App />);
-  await screen.findByRole("heading", { name: "#1 · Campaña #1" });
-  leerJson.mockResolvedValue({ titulo: "Actualizada", descripcion: "Nueva carga" });
-  fireEvent.click(screen.getByRole("button", { name: "Recargar campañas" }));
-  await screen.findByRole("heading", { name: "#1 · Actualizada" });
-  await act(async () => { completar({ titulo: "Antigua", descripcion: "Carga obsoleta" }); });
-  expect(screen.getByRole("heading", { name: "#1 · Actualizada" })).toBeInTheDocument();
-  expect(screen.queryByText(/Antigua/)).not.toBeInTheDocument();
-});
-
-test("pide acceso a MetaMask al contribuir y vuelve a cargar tras confirmar", async () => {
-  render(<App />);
-  await screen.findByRole("heading", { name: "#2 · Título cid-2" });
-  fireEvent.change(screen.getAllByPlaceholderText("ETH a aportar")[0], { target: { value: "0.01" } });
-  fireEvent.click(screen.getAllByRole("button", { name: "Contribuir" })[0]);
-  await screen.findByText(/✔ Contribuir/);
-  expect(window.ethereum.request).toHaveBeenCalledWith({ method: "eth_requestAccounts" });
-  expect(contrato.contribuir).toHaveBeenCalledWith(2, { value: ethers.utils.parseEther("0.01") });
-  await waitFor(() => expect(contrato.totalCampanas).toHaveBeenCalledTimes(2));
-});
-
-test("crea la campaña con el ABI de tres argumentos del despliegue de Sepolia", async () => {
-  const cid = "QmZDazZ61cLv5yTjEg6NTHbQFzYuK4TcqvnLivET37B5No";
-  ipfs.add.mockResolvedValue({ cid: { toString: () => cid } });
-  ipfs.files.cp.mockResolvedValue();
-  const confirmar = jest.fn().mockResolvedValue({});
-  const interfaz = new ethers.utils.Interface(abis.crowdfunding);
-  expect(interfaz.getSighash("crearCampana")).toBe("0x702b5c56");
-  let llamada;
-  contrato.crearCampana = jest.fn((...args) => {
-    // Codificar con el ABI real reproduce el error si vuelven a faltar argumentos.
-    llamada = interfaz.encodeFunctionData("crearCampana", args);
-    return Promise.resolve({ hash: "0x123456789abcdef", wait: confirmar });
   });
-  render(<App />);
-  await screen.findByRole("heading", { name: "#2 · Título cid-2" });
-  fireEvent.change(screen.getByPlaceholderText("Título"), { target: { value: "Campaña nueva" } });
-  fireEvent.change(screen.getByPlaceholderText("Descripción"), { target: { value: "Descripción de prueba" } });
-  fireEvent.change(screen.getByPlaceholderText("Objetivo (ETH)"), { target: { value: "0.5" } });
-  fireEvent.click(screen.getByRole("button", { name: "Crear campaña" }));
+  global.fetch = jest.fn(async url => ({ ok: true, json: async () => url.includes("cid-evidencia")
+    ? { archivos: [{ nombre: "prueba.pdf", cid: "cid-pdf" }] }
+    : { titulo: "Huerto", descripcion: "Proyecto de prueba" } }));
+  ipfs.add.mockResolvedValue({ cid: { toString: () => "cid-subido" } });
+});
+afterEach(() => { delete window.ethereum; global.fetch = originalFetch; });
+async function abrir() { render(<App />); await screen.findByRole("heading", { name: "Huerto" }); }
 
+test("muestra financiación, hitos y enlaces a los archivos de evidencia", async () => {
+  await abrir();
+  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+  expect(screen.getByRole("link", { name: "prueba.pdf" })).toHaveAttribute("href", "http://127.0.0.1:8081/ipfs/cid-pdf");
+  expect(screen.getByText("Entrega final", { selector: "b" })).toBeInTheDocument();
+});
+test("crea la campaña usando los cinco argumentos del ABI real", async () => {
+  cuenta = A; await abrir();
+  fireEvent.change(screen.getByLabelText("Título de la campaña"), { target: { value: "Nueva" } });
+  fireEvent.change(screen.getByLabelText("¿Qué quieres conseguir?"), { target: { value: "Descripción" } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: /Objetivo/ }), { target: { value: "0.003" } });
+  fireEvent.change(screen.getByLabelText("Nombre del hito 1"), { target: { value: "Entrega" } });
+  fireEvent.click(screen.getByRole("button", { name: /Publicar campaña/ }));
+  await waitFor(() => expect(contrato.crearCampana).toHaveBeenCalledWith(eth("0.003"), 120, "cid-subido", ["Entrega"], [100]));
+  const interfaz = new ethers.utils.Interface(abis.crowdfunding);
+  expect(() => interfaz.encodeFunctionData("crearCampana", contrato.crearCampana.mock.calls[0])).not.toThrow();
   await screen.findByText(/✔ Crear campaña/);
-  const args = interfaz.decodeFunctionData("crearCampana", llamada);
-  expect(args._objetivo).toEqual(ethers.utils.parseEther("0.5"));
-  expect(Number(args._duracion)).toBe(120);
-  expect(args._cid).toBe(cid);
-  expect(ipfs.add).toHaveBeenCalledWith(JSON.stringify({ titulo: "Campaña nueva", descripcion: "Descripción de prueba" }));
-  expect(confirmar).toHaveBeenCalledTimes(1);
-  await waitFor(() => expect(contrato.totalCampanas).toHaveBeenCalledTimes(2));
+});
+test("permite añadir y quitar hitos", async () => {
+  await abrir(); fireEvent.click(screen.getByRole("button", { name: /Añadir otro hito/ }));
+  expect(screen.getByLabelText("Nombre del hito 2")).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole("button", { name: "Quitar" })[1]);
+  expect(screen.queryByLabelText("Nombre del hito 2")).not.toBeInTheDocument();
+});
+test("envía la aportación en wei para la campaña seleccionada", async () => {
+  estado = 0; await abrir();
+  fireEvent.change(screen.getByPlaceholderText("ETH a aportar"), { target: { value: "0.001" } });
+  fireEvent.click(screen.getByRole("button", { name: "Contribuir" }));
+  await waitFor(() => expect(contrato.contribuir).toHaveBeenCalledWith(1, { value: eth("0.001") }));
+  await screen.findByText(/✔ Contribuir/);
+});
+test("el creador sube archivos y registra el CID del manifiesto", async () => {
+  cuenta = A; hitos[0].cidEvidencia = ""; await abrir();
+  const archivos = [new File(["pdf"], "prueba.pdf"), new File(["imagen"], "foto.png")];
+  fireEvent.change(document.querySelector('input[type="file"][multiple]'), { target: { files: archivos } });
+  fireEvent.click(screen.getByRole("button", { name: "Subir evidencias" }));
+  await waitFor(() => expect(contrato.publicarEvidencia).toHaveBeenCalledWith(1, "cid-subido"));
+  expect(ipfs.add).toHaveBeenCalledWith(archivos[0]); expect(ipfs.add).toHaveBeenCalledWith(archivos[1]);
+  expect(JSON.parse(ipfs.add.mock.calls[2][0]).archivos.map(a => a.nombre)).toEqual(["prueba.pdf", "foto.png"]);
+  await screen.findByText(/✔ Publicar evidencias/);
+});
+test.each([[true, "Aprobar hito"], [false, "Rechazar hito"]])("registra el voto %s y oculta los botones después", async (aprobar, boton) => {
+  await abrir(); fireEvent.click(screen.getByRole("button", { name: boton }));
+  await waitFor(() => expect(contrato.votarHito).toHaveBeenCalledWith(1, 0, aprobar));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Aprobar hito" })).not.toBeInTheDocument());
+});
+test.each(["sin aportación", "ya votó", "sin evidencia", "plazo vencido", "finalizada"])("no ofrece votar: %s", async motivo => {
+  if (motivo === "sin aportación") cuenta = A;
+  if (motivo === "ya votó") votos[`0:${B}`] = true;
+  if (motivo === "sin evidencia") hitos[0].cidEvidencia = "";
+  if (motivo === "plazo vencido") hitos[0].fechaLimiteVotacion = Math.floor(Date.now() / 1000) - 60;
+  if (motivo === "finalizada") hitos[0].votacionFinalizada = true;
+  await abrir();
+  expect(screen.queryByRole("button", { name: "Aprobar hito" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Rechazar hito" })).not.toBeInTheDocument();
+});
+test("finaliza una votación vencida", async () => {
+  hitos[0].fechaLimiteVotacion = Math.floor(Date.now() / 1000) - 60; await abrir();
+  fireEvent.click(screen.getByRole("button", { name: "Finalizar votación" }));
+  await waitFor(() => expect(contrato.finalizarVotacion).toHaveBeenCalledWith(1, 0));
+  await screen.findByText(/✔ Finalizar votación/);
+});
+test("no ofrece finalizar antes del plazo aunque todos hayan votado", async () => {
+  hitos[0].votosFavor = eth("0.002"); hitos[0].votosContra = eth("0.001"); await abrir();
+  expect(screen.queryByRole("button", { name: "Finalizar votación" })).not.toBeInTheDocument();
+});
+test("el creador retira fondos del hito aprobado", async () => {
+  cuenta = A; hitos[0].aprobado = true; hitos[0].votacionFinalizada = true; await abrir();
+  fireEvent.click(screen.getByRole("button", { name: "Retirar fondos del hito" }));
+  await waitFor(() => expect(contrato.retirarFondos).toHaveBeenCalledWith(1));
+  await screen.findByText(/✔ Retirar fondos del hito/);
+});
+test.each(["sin aprobación", "otra cuenta", "todos retirados"])("no ofrece retirada: %s", async caso => {
+  cuenta = caso === "otra cuenta" ? B : A; hitos[0].aprobado = caso !== "sin aprobación";
+  if (caso === "todos retirados") siguiente = 2;
+  await abrir(); expect(screen.queryByRole("button", { name: "Retirar fondos del hito" })).not.toBeInTheDocument();
+});
+test.each([2, 3])("permite reclamar el reembolso en el estado %s", async valor => {
+  estado = valor; await abrir(); fireEvent.click(screen.getByRole("button", { name: "Reclamar reembolso" }));
+  await waitFor(() => expect(contrato.reclamarReembolso).toHaveBeenCalledWith(1));
+  await screen.findByText(/✔ Reclamar reembolso/);
+});
+test.each(["ya reclamado", "sin aportación"])("no ofrece reembolso: %s", async motivo => {
+  estado = 3; if (motivo === "ya reclamado") reembolsado = true; else cuenta = A;
+  await abrir(); expect(screen.queryByRole("button", { name: "Reclamar reembolso" })).not.toBeInTheDocument();
+});
+test("muestra el rechazo de una transacción de MetaMask", async () => {
+  contrato.votarHito.mockRejectedValue(new Error("Usuario rechazó la transacción")); await abrir();
+  fireEvent.click(screen.getByRole("button", { name: "Aprobar hito" }));
+  await screen.findByText(/✖ Usuario rechazó la transacción/);
+});
+test("informa si MetaMask no está disponible", async () => {
+  delete window.ethereum; render(<App />); await screen.findByText(/✖ Instala una wallet/);
+});
+test("actualiza la cuenta al recibir accountsChanged de MetaMask", async () => {
+  votos[`0:${B}`] = true;
+  await abrir();
+  expect(screen.queryByRole("button", { name: "Aprobar hito" })).not.toBeInTheDocument();
+  const handler = window.ethereum.on.mock.calls.find(([evento]) => evento === "accountsChanged")?.[1];
+  expect(handler).toEqual(expect.any(Function));
+  cuenta = C; await act(async () => handler([C]));
+  expect(document.querySelector(".wallet-chip")).toHaveAttribute("title", C);
+  expect(contrato.aportaciones).toHaveBeenLastCalledWith(1, C);
+  expect(screen.getByRole("button", { name: "Aprobar hito" })).toBeInTheDocument();
+});
+
+test("desconectar todas las cuentas limpia los permisos y las campañas", async () => {
+  await abrir();
+  const handler = window.ethereum.on.mock.calls.find(([evento]) => evento === "accountsChanged")[1];
+  await act(async () => handler([]));
+  expect(document.querySelector(".wallet-chip")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Huerto" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Conecta tu wallet para publicar/ })).toBeDisabled();
+});
+
+test("descarta datos pendientes de una cuenta anterior al cambiar a otra", async () => {
+  let completar;
+  contrato.aportaciones.mockImplementationOnce(() => new Promise(resolve => { completar = resolve; }))
+    .mockImplementation(async (id, account) => aportes[account] || bn(0));
+  render(<App />);
+  await waitFor(() => expect(completar).toEqual(expect.any(Function)));
+  const handler = window.ethereum.on.mock.calls.find(([evento]) => evento === "accountsChanged")[1];
+  cuenta = A;
+  await act(async () => handler([A]));
+  expect(screen.queryByRole("button", { name: "Aprobar hito" })).not.toBeInTheDocument();
+  await act(async () => completar(eth("0.002")));
+  expect(document.querySelector(".wallet-chip")).toHaveAttribute("title", A);
+  expect(screen.queryByRole("button", { name: "Aprobar hito" })).not.toBeInTheDocument();
+});
+
+test("retira el listener de MetaMask al desmontar la aplicación", async () => {
+  const { unmount } = render(<App />);
+  await screen.findByRole("heading", { name: "Huerto" });
+  const ethereum = window.ethereum;
+  const handler = ethereum.on.mock.calls.find(([evento]) => evento === "accountsChanged")[1];
+  unmount();
+  expect(ethereum.removeListener).toHaveBeenCalledWith("accountsChanged", handler);
+});
+
+// Regresión pendiente: el fallo de IPFS se conserva fuera del alcance de este cambio.
+test("conserva los datos de Ethereum y muestra un error si IPFS no responde", async () => {
+  global.fetch.mockRejectedValue(new Error("IPFS no disponible"));
+  jest.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    render(<App />);
+    await waitFor(() => expect(contrato.obtenerCampana).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole("progressbar")).toBeInTheDocument());
+    expect(screen.getByRole("alert")).toHaveTextContent(/IPFS/);
+  } finally { console.warn.mockRestore(); }
 });
