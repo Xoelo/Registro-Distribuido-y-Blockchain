@@ -3,7 +3,7 @@ import "./App.css";
 import { create } from "kubo-rpc-client";
 import { ethers } from "ethers";
 import { addresses, abis } from "./contracts";
-import { GATEWAY } from "./ipfs";
+import { GATEWAY, leerContenidoJson, leerJson } from "./ipfs";
 
 const ESTADOS = ["Activa", "Exitosa", "Fallida", "Rechazada", "Cancelada"];
 
@@ -13,25 +13,26 @@ const contrato = provider
   ? new ethers.Contract(addresses.crowdfunding, abis.crowdfunding, provider)
   : null;
 
-async function leerJson(cid) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
-  try {
-    const response = await fetch(
-      `http://127.0.0.1:5001/api/v0/cat?arg=${encodeURIComponent(cid)}`,
-      { method: "POST", signal: controller.signal }
-    );
-    if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
-    return await response.json();
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-// Uploads content to the IPFS node, copies it to Files (as in practice, to view it in the dashboard), and returns the CID
 async function subir(contenido) {
-  const { cid } = await ipfs.add(contenido);
-  return cid.toString();
+  let cid;
+  try {
+    const resultado = await ipfs.add(contenido);
+    cid = resultado.cid.toString();
+  } catch (e) {
+    throw new Error(`Falló la subida al nodo IPFS en 127.0.0.1:5001. ${e.message}`);
+  }
+
+  const destino = `/${cid}`;
+  try {
+    await ipfs.files.cp(`/ipfs/${cid}`, destino);
+  } catch (e) {
+    // Un reintento puede encontrar el mismo contenido ya copiado en Files.
+    const archivo = await ipfs.files.stat(destino).catch(() => null);
+    if (archivo?.cid.toString() !== cid) {
+      throw new Error(`IPFS guardó el CID ${cid}, pero falló la copia a «Files». ${e.message}`);
+    }
+  }
+  return cid;
 }
 
 function aNumero(valor) {
@@ -72,13 +73,13 @@ function App() {
             contrato.siguienteHito(id),
           ]);
           const [meta, aporteUsuario, hitos] = await Promise.all([
-            leerJson(cid).catch(() => ({ titulo: `Campa?a #${id}`, descripcion: "", error: "IPFS no disponible. Puedes operar con los datos del contrato." })),
+            leerJson(cid).catch(() => ({ titulo: `Campaña #${id}`, descripcion: "", error: "IPFS no disponible. Puedes operar con los datos del contrato." })),
             contrato.aportaciones(id, signerAccount),
             Promise.all(Array.from({ length: numeroHitos.toNumber() }, async (_, indice) => {
               const hito = await contrato.obtenerHito(id, indice);
               const [haVotado, evidencia] = await Promise.all([
                 contrato.votoRegistrado(id, indice, signerAccount),
-                hito.cidEvidencia ? leerJson(hito.cidEvidencia).catch(() => null) : null,
+                hito.cidEvidencia ? leerContenidoJson(hito.cidEvidencia).catch(() => null) : null,
               ]);
               return { ...hito, haVotado, evidencia };
             })),

@@ -3,9 +3,12 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { ethers } from "ethers";
 import { create } from "kubo-rpc-client";
 import { abis } from "./contracts";
+import { GATEWAY } from "./ipfs";
 import App from "./App";
 
-jest.mock("kubo-rpc-client", () => ({ create: jest.fn(() => ({ add: jest.fn() })) }), { virtual: true });
+jest.mock("kubo-rpc-client", () => ({ create: jest.fn(() => ({
+  add: jest.fn(), files: { cp: jest.fn(), stat: jest.fn() },
+})) }), { virtual: true });
 jest.mock("ethers", () => {
   global.window.ethereum = { request: jest.fn().mockResolvedValue([]) };
   const actual = jest.requireActual("ethers");
@@ -61,6 +64,8 @@ beforeEach(() => {
     ? { archivos: [{ nombre: "prueba.pdf", cid: "cid-pdf" }] }
     : { titulo: "Huerto", descripcion: "Proyecto de prueba" } }));
   ipfs.add.mockResolvedValue({ cid: { toString: () => "cid-subido" } });
+  ipfs.files.cp.mockReset().mockResolvedValue(undefined);
+  ipfs.files.stat.mockReset();
 });
 afterEach(() => { delete window.ethereum; global.fetch = originalFetch; });
 async function abrir() { render(<App />); await screen.findByRole("heading", { name: "Huerto" }); }
@@ -68,20 +73,40 @@ async function abrir() { render(<App />); await screen.findByRole("heading", { n
 test("muestra financiación, hitos y enlaces a los archivos de evidencia", async () => {
   await abrir();
   expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
-  expect(screen.getByRole("link", { name: "prueba.pdf" })).toHaveAttribute("href", "http://127.0.0.1:8081/ipfs/cid-pdf");
+  expect(screen.getByRole("link", { name: "prueba.pdf" })).toHaveAttribute("href", GATEWAY + "cid-pdf");
   expect(screen.getByText("Entrega final", { selector: "b" })).toBeInTheDocument();
 });
-test("crea la campaña usando los cinco argumentos del ABI real", async () => {
+async function rellenarCampana() {
   cuenta = A; await abrir();
   fireEvent.change(screen.getByLabelText("Título de la campaña"), { target: { value: "Nueva" } });
   fireEvent.change(screen.getByLabelText("¿Qué quieres conseguir?"), { target: { value: "Descripción" } });
   fireEvent.change(screen.getByRole("spinbutton", { name: /Objetivo/ }), { target: { value: "0.003" } });
   fireEvent.change(screen.getByLabelText("Nombre del hito 1"), { target: { value: "Entrega" } });
+}
+
+test("copia la campaña a Files y la registra usando los cinco argumentos del ABI real", async () => {
+  await rellenarCampana();
   fireEvent.click(screen.getByRole("button", { name: /Publicar campaña/ }));
   await waitFor(() => expect(contrato.crearCampana).toHaveBeenCalledWith(eth("0.003"), 120, "cid-subido", ["Entrega"], [100]));
+  expect(ipfs.files.cp).toHaveBeenCalledWith("/ipfs/cid-subido", "/cid-subido");
   const interfaz = new ethers.utils.Interface(abis.crowdfunding);
   expect(() => interfaz.encodeFunctionData("crearCampana", contrato.crearCampana.mock.calls[0])).not.toThrow();
   await screen.findByText(/✔ Crear campaña/);
+});
+test("registra la campaña si el mismo CID ya está en Files", async () => {
+  ipfs.files.cp.mockRejectedValueOnce(new Error("El destino ya existe"));
+  ipfs.files.stat.mockResolvedValueOnce({ cid: { toString: () => "cid-subido" } });
+  await rellenarCampana();
+  fireEvent.click(screen.getByRole("button", { name: /Publicar campaña/ }));
+  await screen.findByText(/✔ Crear campaña/);
+});
+test("muestra el CID guardado cuando falla la copia a Files", async () => {
+  ipfs.files.cp.mockRejectedValueOnce(new Error("Error de escritura"));
+  ipfs.files.stat.mockRejectedValueOnce(new Error("La ruta no existe"));
+  await rellenarCampana();
+  fireEvent.click(screen.getByRole("button", { name: /Publicar campaña/ }));
+  await screen.findByText(/IPFS guardó el CID cid-subido, pero falló la copia/);
+  expect(contrato.crearCampana).not.toHaveBeenCalled();
 });
 test("permite añadir y quitar hitos", async () => {
   await abrir(); fireEvent.click(screen.getByRole("button", { name: /Añadir otro hito/ }));
