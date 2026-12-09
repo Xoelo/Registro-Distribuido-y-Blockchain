@@ -5,7 +5,7 @@ import { ethers } from "ethers";
 import { addresses, abis } from "./contracts";
 import { GATEWAY } from "./ipfs";
 
-const ESTADOS = ["Activa", "Exitosa", "Fallida", "Rechazada"];
+const ESTADOS = ["Activa", "Exitosa", "Fallida", "Rechazada", "Cancelada"];
 
 const ipfs = create("/ip4/127.0.0.1/tcp/5001");
 const provider = window.ethereum ? new ethers.providers.Web3Provider(window.ethereum) : null;
@@ -72,7 +72,7 @@ function App() {
             contrato.siguienteHito(id),
           ]);
           const [meta, aporteUsuario, hitos] = await Promise.all([
-            leerJson(cid),
+            leerJson(cid).catch(() => ({ titulo: `Campa?a #${id}`, descripcion: "", error: "IPFS no disponible. Puedes operar con los datos del contrato." })),
             contrato.aportaciones(id, signerAccount),
             Promise.all(Array.from({ length: numeroHitos.toNumber() }, async (_, indice) => {
               const hito = await contrato.obtenerHito(id, indice);
@@ -83,7 +83,8 @@ function App() {
               return { ...hito, haVotado, evidencia };
             })),
           ]);
-          const reembolsoReclamado = estado === 3
+          const limiteHito = await contrato.fechaLimiteHito(id);
+          const reembolsoReclamado = (estado === 3 || estado === 4)
             ? await contrato.reembolsoReclamado(id, signerAccount)
             : false;
           return {
@@ -96,6 +97,7 @@ function App() {
             hitos,
             siguiente: siguiente.toNumber(),
             reembolsoReclamado,
+            limiteHito: aNumero(limiteHito),
           };
         } catch (e) {
           console.warn("Campaña omitida:", id, e);
@@ -402,6 +404,7 @@ function App() {
                     <span className={`status-badge status-${x.estado.toLowerCase()}`}>{x.estado}</span>
                   </div>
                   <p className="campaign-description">{x.meta.descripcion}</p>
+                  {x.meta.error && <p role="alert">{x.meta.error}</p>}
                   <div className="funding-summary">
                     <div>
                       <strong>{ethers.utils.formatEther(x.c.recaudado)} <small>ETH</small></strong>
@@ -476,10 +479,10 @@ function App() {
                     </div>
                   )}
 
-                  {hitoActual && votacionAbierta && (
+                  {x.estado === "Exitosa" && hitoActual && votacionAbierta && (
                     <p>Votación abierta hasta {new Date(fechaVotacion * 1000).toLocaleString()}.</p>
                   )}
-                  {hitoActual && hitoActual.cidEvidencia && !hitoActual.votacionFinalizada && !votacionAbierta && (
+                  {x.estado === "Exitosa" && hitoActual && hitoActual.cidEvidencia && !hitoActual.votacionFinalizada && !votacionAbierta && (
                     <button onClick={() => enviar("Finalizar votación", (k) =>
                       k.finalizarVotacion(x.id, indice))}>Finalizar votación</button>
                   )}
@@ -488,7 +491,15 @@ function App() {
                       k.retirarFondos(x.id))}>Retirar fondos del hito</button>
                   )}
 
-                  {(x.estado === "Fallida" || x.estado === "Rechazada")
+                  {!x.c.retirada && (x.estado === "Activa" || x.estado === "Exitosa")
+                    && (esCreador || (usuarioEsFinanciador && Date.now() >= x.limiteHito * 1000 && !votacionAbierta)) && (
+                    <button onClick={() => enviar("Cancelar proyecto", (k) =>
+                      k.cancelarCampana(x.id))}>{esCreador ? "Cancelar proyecto" : "Cancelar por abandono"}</button>
+                  )}
+                  {x.estado === "Exitosa" && hitoActual && (
+                    <p>Plazo del hito: {new Date(x.limiteHito * 1000).toLocaleString()}. Tras el plazo, los financiadores pueden cancelar por abandono.</p>
+                  )}
+                  {(x.estado === "Fallida" || x.estado === "Rechazada" || x.estado === "Cancelada")
                     && usuarioEsFinanciador && !x.reembolsoReclamado && (
                     <button onClick={() => enviar("Reclamar reembolso", (k) =>
                       k.reclamarReembolso(x.id))}>Reclamar reembolso</button>

@@ -1,6 +1,11 @@
 [
   {
     "inputs": [],
+    "name": "AbandonoNoDisponible",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "AportacionInvalida",
     "type": "error"
   },
@@ -31,7 +36,37 @@
   },
   {
     "inputs": [],
+    "name": "EvidenciaInvalida",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "EvidenciaNoDisponible",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "HitoNoAprobado",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "HitosCompletados",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "HitosInvalidos",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "NoEsCreador",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NoEsFinanciador",
     "type": "error"
   },
   {
@@ -51,6 +86,11 @@
   },
   {
     "inputs": [],
+    "name": "ReembolsoNoDisponible",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "SinAportacion",
     "type": "error"
   },
@@ -61,7 +101,22 @@
   },
   {
     "inputs": [],
+    "name": "VotacionActiva",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "VotacionCerrada",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "YaRetirada",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "YaVoto",
     "type": "error"
   },
   {
@@ -87,6 +142,31 @@
       }
     ],
     "name": "AportacionRealizada",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "solicitante",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "saldo",
+        "type": "uint256"
+      }
+    ],
+    "name": "CampanaCancelada",
     "type": "event"
   },
   {
@@ -131,6 +211,37 @@
       },
       {
         "indexed": true,
+        "internalType": "uint256",
+        "name": "indice",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "string",
+        "name": "cid",
+        "type": "string"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint40",
+        "name": "fechaLimiteVotacion",
+        "type": "uint40"
+      }
+    ],
+    "name": "EvidenciaPublicada",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
         "internalType": "address",
         "name": "creador",
         "type": "address"
@@ -156,6 +267,68 @@
       },
       {
         "indexed": true,
+        "internalType": "uint256",
+        "name": "indice",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "string",
+        "name": "nombre",
+        "type": "string"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "porcentaje",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "monto",
+        "type": "uint256"
+      }
+    ],
+    "name": "HitoRetirado",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "financiador",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "monto",
+        "type": "uint256"
+      }
+    ],
+    "name": "ReembolsoHitoRechazado",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
         "internalType": "address",
         "name": "donante",
         "type": "address"
@@ -168,6 +341,80 @@
       }
     ],
     "name": "ReembolsoRealizado",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "indice",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "bool",
+        "name": "aprobado",
+        "type": "bool"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "votosFavor",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "votosContra",
+        "type": "uint256"
+      }
+    ],
+    "name": "VotacionFinalizada",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "indice",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "financiador",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "bool",
+        "name": "aprobar",
+        "type": "bool"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "peso",
+        "type": "uint256"
+      }
+    ],
+    "name": "VotoEmitido",
     "type": "event"
   },
   {
@@ -210,6 +457,58 @@
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "DURACION_VOTACION",
+    "outputs": [
+      {
+        "internalType": "uint40",
+        "name": "",
+        "type": "uint40"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "HITOS_MAX",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "HITO_NOMBRE_MAX_LONGITUD",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "PLAZO_HITO",
+    "outputs": [
+      {
+        "internalType": "uint40",
+        "name": "",
+        "type": "uint40"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "uint256",
@@ -231,6 +530,57 @@
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "name": "campanaCancelada",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "name": "campanaRechazada",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      }
+    ],
+    "name": "cancelarCampana",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -281,6 +631,16 @@
         "internalType": "string",
         "name": "_cid",
         "type": "string"
+      },
+      {
+        "internalType": "string[]",
+        "name": "_nombresHitos",
+        "type": "string[]"
+      },
+      {
+        "internalType": "uint8[]",
+        "name": "_porcentajesHitos",
+        "type": "uint8[]"
       }
     ],
     "name": "crearCampana",
@@ -311,6 +671,43 @@
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "name": "fechaLimiteHito",
+    "outputs": [
+      {
+        "internalType": "uint40",
+        "name": "",
+        "type": "uint40"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "_indice",
+        "type": "uint256"
+      }
+    ],
+    "name": "finalizarVotacion",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -365,11 +762,143 @@
         "internalType": "uint256",
         "name": "_id",
         "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "_indice",
+        "type": "uint256"
+      }
+    ],
+    "name": "obtenerHito",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "string",
+            "name": "nombre",
+            "type": "string"
+          },
+          {
+            "internalType": "uint8",
+            "name": "porcentaje",
+            "type": "uint8"
+          },
+          {
+            "internalType": "bool",
+            "name": "retirado",
+            "type": "bool"
+          },
+          {
+            "internalType": "string",
+            "name": "cidEvidencia",
+            "type": "string"
+          },
+          {
+            "internalType": "uint40",
+            "name": "fechaLimiteVotacion",
+            "type": "uint40"
+          },
+          {
+            "internalType": "uint256",
+            "name": "votosFavor",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "votosContra",
+            "type": "uint256"
+          },
+          {
+            "internalType": "bool",
+            "name": "votacionFinalizada",
+            "type": "bool"
+          },
+          {
+            "internalType": "bool",
+            "name": "aprobado",
+            "type": "bool"
+          }
+        ],
+        "internalType": "struct CrowdfundingIPFS.Hito",
+        "name": "",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "name": "pesoReembolsable",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "string",
+        "name": "_cid",
+        "type": "string"
+      }
+    ],
+    "name": "publicarEvidencia",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
       }
     ],
     "name": "reclamarReembolso",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "name": "reembolsoReclamado",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -399,6 +928,44 @@
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "name": "saldoReembolsable",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "name": "siguienteHito",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "totalCampanas",
     "outputs": [
@@ -410,6 +977,76 @@
     ],
     "stateMutability": "view",
     "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      }
+    ],
+    "name": "totalHitos",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "_indice",
+        "type": "uint256"
+      },
+      {
+        "internalType": "bool",
+        "name": "_aprobar",
+        "type": "bool"
+      }
+    ],
+    "name": "votarHito",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "name": "votoRegistrado",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
   }
 ]
-

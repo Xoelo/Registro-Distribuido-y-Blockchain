@@ -68,3 +68,13 @@ This section has moved here: [https://facebook.github.io/create-react-app/docs/d
 ### `npm run build` fails to minify
 
 This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+
+## Cancelaciones y fondos por hitos
+
+Solo el creador puede retirar el importe del siguiente hito aprobado por votacion. Los porcentajes se aplican al objetivo; el ultimo hito recibe tambien el exceso recaudado y el redondeo.
+
+El creador puede cancelar antes de completar las retiradas. Cada hito tiene un plazo de 30 dias desde el cierre de la recaudacion o desde la retirada anterior. Tras vencer, un financiador puede cancelar por abandono; si hay una votacion abierta, debe esperar a que termine. Publicar evidencias no reinicia ese plazo y no se permite despues de vencer.
+
+La cancelacion bloquea aportaciones, evidencias, votos y retiradas. Cada financiador reclama una sola vez su parte proporcional del saldo no retirado. El ultimo reclamante recibe el resto del redondeo para no dejar wei bloqueados. Las campanas que no alcanzan el objetivo conservan el reembolso completo.
+
+Los cambios requieren desplegar un contrato nuevo y actualizar src/contracts/src/addresses.js; cambiar el ABI no actualiza un contrato ya desplegado.

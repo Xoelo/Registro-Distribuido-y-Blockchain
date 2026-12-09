@@ -189,3 +189,49 @@ test('nonexistent campaign and invalid milestone queries revert', async () => {
   await reject(f.k.obtenerCampana(99), 'CampanaInexistente');
   await reject(f.k.obtenerHito(1, 2), 'HitosInvalidos');
 });
+
+
+test('creator cancellation during funding stops contributions and refunds once', async () => {
+  const f = await funded();
+  await send(f.k.cancelarCampana(1));
+  assert.equal(await f.k.estado(1), 4);
+  await reject(f.k.connect(f.b).callStatic.contribuir(1, { value: 1 }), 'CampanaCerrada');
+  await reject(f.k.callStatic.cancelarCampana(1), 'ReembolsoNoDisponible');
+  await refund(f.k, f.b, eth('0.002'), 'ReembolsoRealizado');
+  await reject(f.k.connect(f.b).callStatic.reclamarReembolso(1), 'ReembolsoNoDisponible');
+  await refund(f.k, f.c, eth('0.001'), 'ReembolsoRealizado');
+  assert((await f.k.saldoContrato()).isZero());
+});
+
+test('cancellation after approval returns only the remaining pool and freezes voting', async () => {
+  const f = await funded(); await evidence(f);
+  await send(f.k.connect(f.b).votarHito(1, 0, true)); await close(f); await send(f.k.retirarFondos(1));
+  await send(f.k.publicarEvidencia(1, 'cid-dos'));
+  await send(f.k.cancelarCampana(1));
+  await reject(f.k.callStatic.retirarFondos(1), 'ReembolsoNoDisponible');
+  await reject(f.k.callStatic.publicarEvidencia(1, 'cid'), 'ReembolsoNoDisponible');
+  await reject(f.k.connect(f.b).callStatic.votarHito(1, 1, true), 'EvidenciaNoDisponible');
+  await reject(f.k.callStatic.finalizarVotacion(1, 1), 'EvidenciaNoDisponible');
+  await refund(f.k, f.c, eth('0.0005'), 'ReembolsoRealizado');
+  await refund(f.k, f.b, eth('0.001'), 'ReembolsoRealizado');
+  assert((await f.k.saldoContrato()).isZero());
+});
+
+test('donors can recover abandoned funds after the milestone deadline', async () => {
+  const f = await funded();
+  await reject(f.k.connect(f.d).callStatic.cancelarCampana(1), 'NoEsFinanciador');
+  await reject(f.k.connect(f.b).callStatic.cancelarCampana(1), 'AbandonoNoDisponible');
+  await advance(120 + 30 * 86400);
+  await reject(f.k.callStatic.publicarEvidencia(1, 'late'), 'AbandonoNoDisponible');
+  await send(f.k.connect(f.b).cancelarCampana(1));
+  await refund(f.k, f.b, eth('0.002'), 'ReembolsoRealizado');
+  await refund(f.k, f.c, eth('0.001'), 'ReembolsoRealizado');
+});
+
+test('cancellation cannot reset the refund pool of a failed campaign', async () => {
+  const f = await fixture();
+  await send(f.k.crearCampana(10, 60, 'cid', ['Uno'], [100]));
+  await send(f.k.connect(f.b).contribuir(1, { value: 1 })); await advance(61);
+  await refund(f.k, f.b, 1, 'ReembolsoRealizado');
+  await reject(f.k.callStatic.cancelarCampana(1), 'ObjetivoNoAlcanzado');
+});

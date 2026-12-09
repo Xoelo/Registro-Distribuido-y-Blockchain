@@ -36,6 +36,8 @@ beforeEach(() => {
   window.ethereum = { request: jest.fn().mockResolvedValue([B]), on: jest.fn(), removeListener: jest.fn() };
   contrato.provider.getSigner.mockImplementation(() => ({ getAddress: async () => cuenta }));
   Object.assign(contrato, {
+    fechaLimiteHito: jest.fn(async () => bn(Math.floor(Date.now() / 1000) + 30 * 86400)),
+    cancelarCampana: jest.fn(async () => tx()),
     totalCampanas: jest.fn(async () => bn(1)),
     obtenerCampana: jest.fn(async () => ({ creador: A, objetivo: eth("0.003"), recaudado: eth("0.003"),
       fechaLimite: Math.floor(Date.now() / 1000) - 60, retirada: false })),
@@ -212,4 +214,18 @@ test("conserva los datos de Ethereum y muestra un error si IPFS no responde", as
     await waitFor(() => expect(screen.getByRole("progressbar")).toBeInTheDocument());
     expect(screen.getByRole("alert")).toHaveTextContent(/IPFS/);
   } finally { console.warn.mockRestore(); }
+});
+
+
+test("el creador puede cancelar el proyecto", async () => {
+  cuenta = A; await abrir();
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar proyecto" }));
+  await waitFor(() => expect(contrato.cancelarCampana).toHaveBeenCalledWith(1));
+});
+
+test("una campana cancelada permite reclamar el saldo", async () => {
+  estado = 4; await abrir();
+  fireEvent.click(screen.getByRole("button", { name: "Reclamar reembolso" }));
+  await waitFor(() => expect(contrato.reclamarReembolso).toHaveBeenCalledWith(1));
+  expect(screen.queryByRole("button", { name: "Aprobar hito" })).not.toBeInTheDocument();
 });
